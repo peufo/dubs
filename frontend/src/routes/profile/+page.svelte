@@ -32,7 +32,7 @@
       {...form?.profile}
     />
 
-    <Orders orders={data.orders} />
+    <Orders orders={data.orders} paymentOptions={data.paymentOptions} />
 
     <div class="text-center">
       <Button secondary on:click={handleLogout}>Déconnexion</Button>

@@ -3,6 +3,7 @@ import express from "express";
 import payload from "payload";
 import proxy from "express-http-proxy";
 import { env } from "./env";
+import { initOrderNumbers } from "./collections/order/number";
 
 const app = express();
 
@@ -28,6 +29,7 @@ const start = async () => {
                 `Payload server listening http://localhost:${env.BACKEND_PORT}`
             );
             payload.logger.info(`Payload Admin URL: ${payload.getAdminURL()}`);
+            await initOrderNumbers(payload);
         },
     });
 

@@ -9,6 +9,7 @@ import type {
     ErrorsResponse,
     LoginResponse,
     AuthResponse,
+    PaymentOptions,
 } from "types";
 
 type Collections = Config["collections"];
@@ -92,7 +93,8 @@ export function useApi(_fetch: typeof fetch, cookies?: Cookies) {
             data: PartialNullable<Omit<Collections[Key], "id">>
         ) {
             const res = await _post(`${slug}`, data);
-            return getData<Collections[Key]>(res);
+            const { doc } = await getData<{ doc: Collections[Key] }>(res);
+            return doc;
         },
         async update<Key extends keyof Collections>(
             slug: Key,
@@ -105,6 +107,12 @@ export function useApi(_fetch: typeof fetch, cookies?: Cookies) {
         async delete<Key extends keyof Collections>(slug: Key, id: string) {
             const res = await _delete(`${slug}/${id}`);
             return getData(res);
+        },
+
+        /** Moyens de payer une commande */
+        async getPaymentOptions(orderId: string) {
+            const res = await _get(`order/${orderId}/payment`);
+            return getData<PaymentOptions>(res);
         },
 
         /** Authentication methodes */

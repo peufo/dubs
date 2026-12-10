@@ -1,11 +1,12 @@
 import type { HttpError } from '@sveltejs/kit'
 import type { Actions, PageServerLoad } from './$types'
+import type { PaymentOptions } from 'types'
 import { useApi } from '$lib/api'
 
 export const load = (async ({ fetch, cookies, parent }) => {
   const api = useApi(fetch, cookies)
   const { session } = await parent()
-  if (!session.user) return { orders: [] }
+  if (!session.user) return { orders: [], paymentOptions: {} }
   // Un admin peut lire toutes les commandes : le profil n'affiche que les siennes
   const { docs: orders } = await api.get('order', {
     // @ts-expect-error Where<Order> est trop profond pour TypeScript (relations produit/user)
@@ -13,7 +14,15 @@ export const load = (async ({ fetch, cookies, parent }) => {
     sort: '-createdAt',
     limit: 100,
   })
-  return { orders }
+
+  const paymentOptions: Record<string, PaymentOptions> = Object.fromEntries(
+    await Promise.all(
+      orders
+        .filter((order) => !order.paymentOk && order.stateOrder !== 'canceled')
+        .map(async ({ id }) => [id, await api.getPaymentOptions(id)] as const)
+    )
+  )
+  return { orders, paymentOptions }
 }) satisfies PageServerLoad
 
 export const actions = {

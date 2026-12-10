@@ -11,6 +11,7 @@ import { Tag } from "./collections/tag";
 import { useMedia } from "./collections/media";
 import { Product } from "./collections/product";
 import { Order } from "./collections/order";
+import { Payment } from "./collections/payment";
 
 import { Landing } from "./globals/landing";
 import { Footer } from "./globals/footer";
@@ -43,9 +44,31 @@ export default buildConfig({
             beforeNavLinks: [BeforeNavLinks],
         },
         bundler: webpackBundler(),
+        // La génération des PDF dépend de Node : l'admin n'en reçoit qu'un module vide
+        webpack: (config) => ({
+            ...config,
+            resolve: {
+                ...config.resolve,
+                alias: {
+                    ...config.resolve?.alias,
+                    [path.resolve(__dirname, "collections/payment/invoice")]:
+                        false,
+                },
+            },
+        }),
     },
     editor: slateEditor({}),
-    collections: [User, Account, Session, Action, Tag, Media, Product, Order],
+    collections: [
+        User,
+        Account,
+        Session,
+        Action,
+        Tag,
+        Media,
+        Product,
+        Order,
+        Payment,
+    ],
     globals: [Landing, Footer, Process, Email, Shop],
     typescript: {
         outputFile: path.resolve(__dirname, "../../types/collections.ts"),

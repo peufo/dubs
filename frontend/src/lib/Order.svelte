@@ -67,7 +67,7 @@
         ...row,
         product: typeof row.product === "string" ? row.product : row.product.id,
       }));
-      await api.create("order", {
+      const { id } = await api.create("order", {
         ...$order,
         items,
         delivery,
@@ -76,7 +76,7 @@
       });
       isLoading = false;
       $order = null;
-      goto("/profile", { invalidateAll: true });
+      goto(`/profile?order=${id}`, { invalidateAll: true });
     } catch (err) {
       error = (err as HttpError).body.message;
     } finally {

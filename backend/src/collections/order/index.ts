@@ -1,13 +1,24 @@
 import type { CollectionConfig } from 'payload/types'
+import { PaymentPanel } from '../../components/PaymentPanel'
+import { paymentEndpoints } from '../payment/endpoints'
 import { isRole, isRoleOrSelf } from '../user/access'
 import { hooks } from './hooks'
 
 export const Order: CollectionConfig = {
   slug: 'order',
   admin: {
-    useAsTitle: 'amountDue',
+    useAsTitle: 'number',
+    defaultColumns: [
+      'number',
+      'client',
+      'amountDue',
+      'paymentOk',
+      'stateOrder',
+      'createdAt',
+    ],
   },
   hooks,
+  endpoints: paymentEndpoints,
   labels: {
     singular: 'Commande',
     plural: 'Commandes',
@@ -21,6 +32,18 @@ export const Order: CollectionConfig = {
     delete: isRole('editor'),
   },
   fields: [
+    {
+      name: 'number',
+      label: 'Numéro',
+      type: 'number',
+      unique: true,
+      // Attribué à la création (hook beforeChange)
+      access: { create: () => false, update: () => false },
+      admin: {
+        readOnly: true,
+        description: 'Attribué automatiquement',
+      },
+    },
     {
       type: 'row',
       fields: [
@@ -56,10 +79,24 @@ export const Order: CollectionConfig = {
         },
         {
           name: 'paymentOk',
-          label: 'Payement effectué',
+          label: 'Paiement effectué',
           type: 'checkbox',
+          // Calculé d'après les paiements enregistrés (collection payment)
+          access: { create: () => false, update: () => false },
+          admin: {
+            readOnly: true,
+            description: 'Calculé d’après les paiements enregistrés',
+          },
         },
       ],
+    },
+    {
+      name: 'payments',
+      type: 'ui',
+      admin: {
+        condition: ({ id }) => !!id,
+        components: { Field: PaymentPanel },
+      },
     },
     {
       type: 'row',

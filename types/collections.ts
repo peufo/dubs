@@ -16,6 +16,7 @@ export interface Config {
         media: Media;
         product: Product;
         order: Order;
+        payment: Payment;
         "payload-preferences": PayloadPreference;
         "payload-migrations": PayloadMigration;
     };
@@ -268,6 +269,7 @@ export interface Product {
  */
 export interface Order {
     id: string;
+    number?: number | null;
     client: string | User;
     stateOrder: "open" | "canceled" | "close";
     amountDue: number;
@@ -288,6 +290,20 @@ export interface Order {
             | null;
         id?: string | null;
     }[];
+    updatedAt: string;
+    createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payment".
+ */
+export interface Payment {
+    id: string;
+    order: string | Order;
+    amount: number;
+    method: "twint" | "invoice" | "cash";
+    paidAt: string;
+    note?: string | null;
     updatedAt: string;
     createdAt: string;
 }
@@ -420,6 +436,14 @@ export interface Shop {
         fee?: number | null;
         freeFrom?: number | null;
         details?: string | null;
+    };
+    payment?: {
+        twintLink?: string | null;
+        iban?: string | null;
+        holder?: string | null;
+        street?: string | null;
+        zipCode?: string | null;
+        city?: string | null;
     };
     updatedAt?: string | null;
     createdAt?: string | null;

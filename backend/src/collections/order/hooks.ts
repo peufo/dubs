@@ -1,12 +1,23 @@
 import type {
   CollectionConfig,
   CollectionAfterChangeHook,
+  CollectionBeforeChangeHook,
   CollectionBeforeValidateHook,
 } from 'payload/types'
 import payload from 'payload'
 import { APIError } from 'payload/errors'
 import type { Order, Email, Shop, User } from 'types'
-import { getHTML, getContactHTML, getDeliveryHTML } from './html'
+import { getInvoice } from '../payment/invoice'
+import { getPaymentOptions } from '../payment/options'
+import { getRemaining, roundAmount } from '../payment/status'
+import {
+  getHTML,
+  getContactHTML,
+  getDeliveryHTML,
+  getPaymentHTML,
+} from './html'
+import { getTrustedItems } from './items'
+import { getNextOrderNumber } from './number'
 import { getShippingFee, getSubtotal } from './shipping'
 
 /**
@@ -23,7 +34,16 @@ const beforeValidate: CollectionBeforeValidateHook<Order> = async ({
   // Un client ne peut commander qu'en son nom ; l'équipe peut saisir pour un autre
   const user = req.user as User | undefined
   const isStaff = user?.role === 'admin' || user?.role === 'editor'
-  if (user && !isStaff) data = { ...data, client: user.id }
+  // et ne choisit que ses articles et le mode de remise : ni les prix, ni l'état
+  const isClient = !!user && !isStaff
+  const displayedAmount = data.amountDue
+  if (isClient)
+    data = {
+      client: user.id,
+      stateOrder: 'open',
+      delivery: data.delivery,
+      items: await getTrustedItems(data.items),
+    }
 
   const shop = (await payload.findGlobal({ slug: 'shop' })) as Shop
   const delivery = data.delivery || 'pickup'
@@ -43,7 +63,44 @@ const beforeValidate: CollectionBeforeValidateHook<Order> = async ({
 
   const subtotal = getSubtotal(data.items || [])
   const shippingFee = getShippingFee(shop, delivery, subtotal)
-  return { ...data, delivery, shippingFee, amountDue: subtotal + shippingFee }
+  const amountDue = roundAmount(subtotal + shippingFee)
+
+  // Le panier est gardé dans le navigateur : ses prix peuvent dater
+  if (
+    isClient &&
+    typeof displayedAmount === 'number' &&
+    roundAmount(displayedAmount) !== amountDue
+  )
+    throw new APIError(
+      'Les prix ont changé depuis votre ajout au panier. Retirez les articles du panier et ajoutez-les à nouveau.',
+      409
+    )
+
+  return { ...data, delivery, shippingFee, amountDue }
+}
+
+const beforeChange: CollectionBeforeChangeHook<Order> = async ({
+  data,
+  operation,
+  originalDoc,
+}) => {
+  if (operation === 'create')
+    return {
+      ...data,
+      number: await getNextOrderNumber(payload),
+      paymentOk: false,
+    }
+
+  // Somme due corrigée dans l'admin : la commande peut ne plus être payée, ou le devenir
+  if (
+    typeof data.amountDue === 'number' &&
+    data.amountDue !== originalDoc.amountDue
+  ) {
+    const { id } = originalDoc
+    const remaining = await getRemaining({ id, amountDue: data.amountDue })
+    return { ...data, paymentOk: remaining <= 0 }
+  }
+  return data
 }
 
 const afterChange: CollectionAfterChangeHook<Order> = async ({
@@ -59,15 +116,24 @@ const afterChange: CollectionAfterChangeHook<Order> = async ({
   const html = getHTML(doc)
   const client = await ensureUser(doc.client)
   const delivery = getDeliveryHTML(doc, shop, client)
+  const order: Order = { ...doc, client }
+  const paymentOptions = await getPaymentOptions(order)
+  const invoice = await getInvoice(order).catch((error) => {
+    // La commande est enregistrée : un bulletin en échec ne doit pas la faire échouer
+    payload.logger.error(error, `Bulletin de la commande ${doc.number}`)
+    return undefined
+  })
 
   // Mail du client
   payload.sendEmail({
     from: 'Dubs-apiculture <info@dubs-apiculture.ch>',
     to: client.email,
-    subject: 'Votre commande',
+    subject: `Votre commande n° ${doc.number}`,
+    attachments: invoice ? [invoice] : [],
     html: html
       .replace('__TITLE__', emailConfig.order?.title || 'Votre commande')
       .replace('__MESSAGE__', emailConfig.order?.message || '')
+      .replace('__PAYMENT__', getPaymentHTML(order, paymentOptions, !!invoice))
       .replace('__DELIVERY__', delivery)
       .replace('__CONTACT__', getContactHTML(shop)),
   })
@@ -84,7 +150,7 @@ const afterChange: CollectionAfterChangeHook<Order> = async ({
   payload.sendEmail({
     from: 'Dubs-apiculture <info@dubs-apiculture.ch>',
     to: notify.map((user) => user.email).join(';'),
-    subject: 'Nouvelle commande',
+    subject: `Nouvelle commande n° ${doc.number}`,
     html: html
       .replace(
         '__TITLE__',
@@ -98,6 +164,7 @@ const afterChange: CollectionAfterChangeHook<Order> = async ({
         ${client.zipCode || ''}
         ${client.city || ''}</b>`
       )
+      .replace('__PAYMENT__', '')
       .replace('__DELIVERY__', delivery)
       .replace('__CONTACT__', ''),
   })
@@ -105,6 +172,7 @@ const afterChange: CollectionAfterChangeHook<Order> = async ({
 
 export const hooks: CollectionConfig['hooks'] = {
   beforeValidate: [beforeValidate],
+  beforeChange: [beforeChange],
   afterChange: [afterChange],
 }
 

@@ -84,3 +84,15 @@ export type QueryGet<T extends any> = QueryBase & {
   where?: Where<T>
   sort?: Sort<T>
 }
+
+/** Réponse de /api/order/:id/payment */
+export type PaymentOptions = {
+  /** Somme restant à payer, en CHF */
+  remaining: number
+  /** Référence du bulletin de versement (SCOR) */
+  reference: string
+  /** Lien Twint prérempli, si la boutique en a configuré un */
+  twintUrl?: string
+  /** Bulletin de versement en PDF, si la boutique a configuré un IBAN */
+  invoiceUrl?: string
+}

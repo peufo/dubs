@@ -1,4 +1,4 @@
-import { Order, Shop, User } from 'types'
+import { Order, PaymentOptions, Shop, User } from 'types'
 
 export function getHTML(order: Order): string {
   const html = `
@@ -13,6 +13,7 @@ export function getHTML(order: Order): string {
           <b style="margin-left: auto;">${order.amountDue.toFixed(2)} CHF</b>
         </div>
       </div>
+      __PAYMENT__
       __DELIVERY__
       __CONTACT__
     </div>
@@ -49,6 +50,23 @@ export function getDeliveryHTML(order: Order, shop: Shop, client: User): string 
     textToHTML(shop.pickup?.details) ||
       'Nous vous contacterons pour convenir du retrait de votre commande.'
   )
+}
+
+/** Moyens de payer la commande ; vide si la boutique n'en a configuré aucun */
+export function getPaymentHTML(
+  order: Order,
+  { twintUrl }: PaymentOptions,
+  hasInvoice: boolean
+): string {
+  const ways = [
+    twintUrl &&
+      `<a href="${escapeHTML(twintUrl)}" style="display: inline-block; padding: 0.5em 1em; border-radius: 0.25em; background: #000; color: #fff; text-decoration: none;">Payer avec TWINT</a>`,
+    hasInvoice &&
+      'Par virement, avec le bulletin de versement (QR-facture) joint à ce mail.',
+    order.delivery === 'pickup' && 'Sur place, lors du retrait.',
+  ].filter(Boolean)
+  if (!twintUrl && !hasInvoice) return ''
+  return section('Paiement', ways.join('<br><br>'))
 }
 
 export function getContactHTML(shop: Shop): string {

@@ -1,4 +1,27 @@
-import { GlobalConfig } from 'payload/types'
+import { GlobalConfig, TextField } from 'payload/types'
+import { isIBANValid, isQRIBAN } from 'swissqrbill/utils'
+import { isRoleField } from '../collections/user/access'
+
+type Validate = TextField['validate']
+
+const validateTwintLink: Validate = (value) =>
+  !value ||
+  /^https:\/\/go\.twint\.ch\/[^\s?]+\?tw=[^\s&]+$/.test(value) ||
+  'Collez le lien tel qu’il est copié depuis le portail Twint (https://go.twint.ch/…)'
+
+const validateIBAN: Validate = (value) => {
+  if (!value) return true
+  if (!/^(CH|LI)/.test(value) || !isIBANValid(value))
+    return 'Cet IBAN suisse n’est pas valide'
+  // Un QR-IBAN impose un autre type de référence, propre à chaque banque
+  if (isQRIBAN(value)) return 'Indiquez l’IBAN normal du compte, pas le QR-IBAN'
+  return true
+}
+
+const requiredWithIBAN: Validate = (value, { siblingData }) =>
+  !!value?.trim() ||
+  !(siblingData as { iban?: string }).iban ||
+  'Nécessaire pour le bulletin de versement'
 
 export const Shop: GlobalConfig = {
   slug: 'shop',
@@ -94,6 +117,77 @@ export const Shop: GlobalConfig = {
           admin: {
             description: 'Délai, mode d’envoi… Affiché dans le mail de confirmation',
           },
+        },
+      ],
+    },
+    {
+      name: 'payment',
+      type: 'group',
+      label: 'Paiement',
+      // La config de la boutique est publique, mais pas ces champs : les clients
+      // reçoivent le lien et le bulletin de leur commande (collections/payment/options.ts)
+      access: { read: isRoleField('editor') },
+      admin: {
+        description:
+          'Un moyen de paiement est proposé aux clients dès qu’il est renseigné',
+      },
+      fields: [
+        {
+          name: 'twintLink',
+          label: 'Lien de paiement Twint',
+          type: 'text',
+          validate: validateTwintLink,
+          admin: {
+            description:
+              'À créer sur portal.twint.ch, avec les champs « Montant » et « Motif de paiement » activés',
+          },
+        },
+        {
+          name: 'iban',
+          label: 'IBAN du bulletin de versement',
+          type: 'text',
+          hooks: {
+            beforeValidate: [
+              ({ value }) =>
+                typeof value === 'string'
+                  ? value.replace(/\s/g, '').toUpperCase()
+                  : value,
+            ],
+          },
+          validate: validateIBAN,
+        },
+        {
+          name: 'holder',
+          label: 'Titulaire du compte',
+          type: 'text',
+          maxLength: 70,
+          validate: requiredWithIBAN,
+        },
+        {
+          name: 'street',
+          label: 'Rue et numéro',
+          type: 'text',
+          maxLength: 70,
+          validate: requiredWithIBAN,
+        },
+        {
+          type: 'row',
+          fields: [
+            {
+              name: 'zipCode',
+              label: 'Code postal',
+              type: 'text',
+              maxLength: 4,
+              validate: requiredWithIBAN,
+            },
+            {
+              name: 'city',
+              label: 'Ville',
+              type: 'text',
+              maxLength: 35,
+              validate: requiredWithIBAN,
+            },
+          ],
         },
       ],
     },
