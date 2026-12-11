@@ -45,7 +45,7 @@ export const Product: CollectionConfig = {
           required: true,
           admin: {
             description:
-              'Seul les produits "Disponible" et "Bientôt diponible" sont visible sur le site.',
+              'Les produits "Brouillon" et "Archiver" ne sont pas visibles dans la boutique. Les produits "Non disponible" y restent affichés, sans pouvoir être commandés.',
           },
           options: [
             { value: 'draft', label: 'Brouillon' },

@@ -21,6 +21,18 @@ export function getSelectedOption(
 }
 
 /**
+ * Indique si un produit est non disponible : par son état, ou parce qu'une de
+ * ses variables n'a plus aucune option disponible.
+ */
+export function isNotAvailable({ state, variables }: Product): boolean {
+  if (state === 'notAvailable') return true
+  return (
+    state === 'available' &&
+    (variables || []).some(({ options }) => !options.some(isAvailable))
+  )
+}
+
+/**
  * Prix des options disponibles d'une variable. Si aucune n'est disponible,
  * elles sont toutes prises en compte, à titre indicatif.
  */

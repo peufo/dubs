@@ -4,7 +4,11 @@
     import { afterNavigate } from "$app/navigation";
 
     import type { Product, Order } from "types";
-    import { getOrderItemOptions, getSelectedOption } from "$lib/order";
+    import {
+        getOrderItemOptions,
+        getSelectedOption,
+        isNotAvailable,
+    } from "$lib/order";
 
     import Galery from "$lib/Galery.svelte";
     import { formatAmount } from "$lib/utils/formatAmount";
@@ -40,9 +44,7 @@
     $: price =
         (product.price || 0) + options.reduce((acc, cur) => acc + cur.price, 0);
 
-    // Une variante dont aucune option n'est disponible rend le produit non commandable
-    $: missingOption = (options || []).some((option) => !option.id);
-    $: canOrder = product.state === "available" && !missingOption;
+    $: canOrder = product.state === "available" && !isNotAvailable(product);
 
     function handleNewOrder() {
         if (!canOrder) return;
@@ -101,8 +103,8 @@
             </div>
 
             <div class="grow text-right">
-                {product.state === "available" && missingOption
-                    ? "Non disponible"
+                {isNotAvailable(product)
+                    ? stateLabel.notAvailable
                     : stateLabel[product.state]}
             </div>
 
