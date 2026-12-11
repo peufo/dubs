@@ -2,6 +2,7 @@
   import type { Product, PaginatedDocs } from 'types'
 
   import logo from '$lib/assets/logo-borderless.png?w400&h=300&webp'
+  import { getMinPrice, hasVariablePrice } from '$lib/order'
   import { formatAmount } from '$lib/utils/formatAmount'
   import Image from '$lib/Image.svelte'
 
@@ -10,6 +11,7 @@
 
 <div class="flex flex-wrap justify-center items-stretch gap-x-6 gap-y-8">
   {#each products.docs as product}
+    {@const minPrice = getMinPrice(product)}
     <a
       href="/shop/{product.id}"
       class="group min-w-[220px] max-w-[300px] h-full"
@@ -36,8 +38,11 @@
               <h5 class="text-secondary-dark">{product.detail}</h5>
             {/if}
           </div>
-          <div class="ml-auto font-bold">
-            {formatAmount(product.price)}
+          <div class="ml-auto pl-2 font-bold whitespace-nowrap">
+            {#if minPrice && hasVariablePrice(product)}
+              <span class="font-normal">dès</span>
+            {/if}
+            {formatAmount(minPrice)}
           </div>
         </div>
       </div>

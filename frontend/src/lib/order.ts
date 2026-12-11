@@ -3,6 +3,8 @@ import type { Product, Order } from 'types'
 type Variable = NonNullable<Product['variables']>[number]
 type Option = Variable['options'][number]
 
+const isAvailable = (option?: Option) => !!option && option.available !== false
+
 /**
  * Option sélectionnée d'une variable : celle demandée si elle est disponible,
  * sinon l'option par défaut si elle est disponible, sinon la première disponible.
@@ -12,11 +14,39 @@ export function getSelectedOption(
   optionId?: string | null
 ): Option | undefined {
   const { options, defaultOption } = variable
-  const isAvailable = (option?: Option) => !!option && option.available !== false
   const requested = optionId && options.find(({ id }) => id === optionId)
   if (requested && isAvailable(requested)) return requested
   if (isAvailable(options[defaultOption])) return options[defaultOption]
   return options.find(isAvailable)
+}
+
+/**
+ * Prix des options disponibles d'une variable. Si aucune n'est disponible,
+ * elles sont toutes prises en compte, à titre indicatif.
+ */
+function getOptionPrices({ options }: Variable): number[] {
+  const available = options.filter(isAvailable)
+  return (available.length ? available : options).map(({ price }) => price)
+}
+
+/**
+ * Prix minimum pour acquérir un produit : le prix de base plus, pour chaque
+ * variable, l'option la moins chère.
+ */
+export function getMinPrice(product: Product): number {
+  return (product.variables || [])
+    .map(getOptionPrices)
+    .filter((prices) => prices.length)
+    .reduce((acc, prices) => acc + Math.min(...prices), product.price || 0)
+}
+
+/**
+ * Indique si le prix d'un produit dépend des options choisies.
+ */
+export function hasVariablePrice(product: Product): boolean {
+  return (product.variables || [])
+    .map(getOptionPrices)
+    .some((prices) => new Set(prices).size > 1)
 }
 
 /**
