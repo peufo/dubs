@@ -18,6 +18,16 @@ const validateIBAN: Validate = (value) => {
   return true
 }
 
+const validateZipCodes: Validate = (value) =>
+  (value || '')
+    .split(',')
+    .filter((part) => part.trim())
+    .every((part) => {
+      const [, from, to = from] = part.match(/^\s*(\d{4})(?:\s*-\s*(\d{4}))?\s*$/) || []
+      return !!from && from <= to
+    }) ||
+  'Indiquez des codes postaux ou des plages, séparés par des virgules (ex. 2900-2954, 2882)'
+
 const requiredWithIBAN: Validate = (value, { siblingData }) =>
   !!value?.trim() ||
   !(siblingData as { iban?: string }).iban ||
@@ -106,6 +116,32 @@ export const Shop: GlobalConfig = {
               min: 0,
               admin: {
                 description: 'Laisser vide pour ne jamais offrir la livraison',
+              },
+            },
+          ],
+        },
+        {
+          type: 'row',
+          fields: [
+            {
+              name: 'freeZipCodes',
+              label: 'Codes postaux livrés gratuitement',
+              type: 'text',
+              validate: validateZipCodes,
+              admin: {
+                description:
+                  'Codes ou plages, séparés par des virgules. Pour l’Ajoie : 2900-2954',
+              },
+            },
+            {
+              name: 'freeZone',
+              label: 'Nom de cette zone',
+              type: 'text',
+              maxLength: 50,
+              admin: {
+                placeholder: 'en Ajoie',
+                description:
+                  'Affiché dans le panier à la suite de « Livraison offerte »',
               },
             },
           ],

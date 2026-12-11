@@ -43,7 +43,8 @@
     (acc, cur) => acc + cur.price * cur.quantity,
     0
   );
-  $: shippingFee = getShippingFee(shop, delivery, subtotal);
+  $: user = $page.data.session?.user;
+  $: shippingFee = getShippingFee(shop, delivery, subtotal, user?.zipCode);
   $: total = subtotal + shippingFee;
   $: freeFrom = shop.shipping?.freeFrom;
   $: missingForFree =
@@ -51,7 +52,6 @@
       ? freeFrom - subtotal
       : 0;
 
-  $: user = $page.data.session?.user;
   $: hasAddress = !!(user?.street && user?.zipCode && user?.city);
   $: needsAddress = delivery === "shipping" && !hasAddress;
 
@@ -201,6 +201,11 @@
             {#if missingForFree > 0}
               <span class="text-xs text-secondary-dark">
                 Plus que {formatAmount(missingForFree)} pour la livraison offerte
+              </span>
+            {/if}
+            {#if needsAddress && shippingFee && shop.shipping?.freeZipCodes && shop.shipping.freeZone}
+              <span class="text-xs text-secondary-dark">
+                Livraison offerte {shop.shipping.freeZone}
               </span>
             {/if}
             {#if needsAddress}

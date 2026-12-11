@@ -435,6 +435,8 @@ export interface Shop {
         enabled?: boolean | null;
         fee?: number | null;
         freeFrom?: number | null;
+        freeZipCodes?: string | null;
+        freeZone?: string | null;
         details?: string | null;
     };
     payment?: {

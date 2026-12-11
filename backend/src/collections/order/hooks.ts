@@ -47,6 +47,7 @@ const beforeValidate: CollectionBeforeValidateHook<Order> = async ({
 
   const shop = (await payload.findGlobal({ slug: 'shop' })) as Shop
   const delivery = data.delivery || 'pickup'
+  let zipCode: string | undefined
 
   if (delivery === 'pickup' && shop.pickup?.enabled === false)
     throw new APIError(`Le retrait sur place n'est pas disponible`, 400)
@@ -59,10 +60,11 @@ const beforeValidate: CollectionBeforeValidateHook<Order> = async ({
         'Complétez votre adresse dans votre profil pour être livré',
         400
       )
+    zipCode = client.zipCode
   }
 
   const subtotal = getSubtotal(data.items || [])
-  const shippingFee = getShippingFee(shop, delivery, subtotal)
+  const shippingFee = getShippingFee(shop, delivery, subtotal, zipCode)
   const amountDue = roundAmount(subtotal + shippingFee)
 
   // Le panier est gardé dans le navigateur : ses prix peuvent dater
